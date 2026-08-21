@@ -505,13 +505,19 @@ async function backToAnonMethod(userId) {
 // پنل آمار و بلاک (فقط ادمین)
 // ---------------------------------------------------------------------------
 
+// کاراکترهای خاص Markdown رو escape می‌کنه تا اسم/یوزرنیم کاربر (که خودش
+// کنترلش دست ماست نیست) پیام رو خراب نکنه و تلگرام کل پیام رو رد نکنه
+function escapeMarkdown(text) {
+  return String(text ?? '').replace(/([_*`[])/g, '\\$1');
+}
+
 function formatUserDetail(targetId, user) {
   const duration = formatDuration(Math.floor(Date.now() / 1000) - user.joined_at);
   const status = user.blocked ? '🚫 بلاک شده' : '✅ فعال';
   const accountType = ADMIN_IDS.has(Number(targetId)) ? '👑 ادمین' : '🙍 عادی';
-  const usernameLine = user.username ? `@${user.username}` : '—';
+  const usernameLine = user.username ? `@${escapeMarkdown(user.username)}` : '—';
   return (
-    `👤 کاربر: ${user.first_name || '—'}\n` +
+    `👤 کاربر: ${escapeMarkdown(user.first_name) || '—'}\n` +
     `🔗 یوزرنیم: ${usernameLine}\n` +
     `🆔 آیدی: \`${targetId}\`\n` +
     `🏷 نوع حساب: ${accountType}\n` +
