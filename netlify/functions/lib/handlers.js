@@ -452,7 +452,7 @@ async function requestRandomChatFromAdmins(userId) {
 
   await sendMessage(
     userId,
-    '✅ درخواستت برای گفتگوی تصادفی برای ادمین ارسال شد. به‌محض اینکه یه نفر رو بهت وصل کنه خبرت می‌کنیم.',
+    'در حال پیدا کردن فرد برای اتصال به شما. به محض پیدا شدن، کاربر را به شما متصل میکنیم✅',
     { reply_markup: cancelRandomRequestKeyboard() }
   );
 
