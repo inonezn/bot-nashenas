@@ -2,11 +2,11 @@
 // Netlify Blobs یک دیتابیس کلید-مقداری خودِ Netlify‌ه و نیازی به سرویس خارجی نداره.
 import { getStore } from '@netlify/blobs';
 
-const usersStore = () => getStore('users');
-const usernamesStore = () => getStore('usernames');
-const sessionsStore = () => getStore('sessions');
-const pendingStore = () => getStore('pending-replies');
-const stateStore = () => getStore('conversation-state');
+const usersStore = () => getStore({ name: 'users', consistency: 'strong' });
+const usernamesStore = () => getStore({ name: 'usernames', consistency: 'strong' });
+const sessionsStore = () => getStore({ name: 'sessions', consistency: 'strong' });
+const pendingStore = () => getStore({ name: 'pending-replies', consistency: 'strong' });
+const stateStore = () => getStore({ name: 'conversation-state', consistency: 'strong' });
 
 function normalizeUsername(username) {
   if (!username) return null;
