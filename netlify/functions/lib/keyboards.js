@@ -61,10 +61,11 @@ export function randomRequestAdminKeyboard(requesterId) {
 }
 
 // لیست کاربران آزاد که ادمین می‌تونه یکیشون رو به درخواست‌کننده وصل کنه
-export function freeUsersKeyboard(requesterId, users) {
+// (ادمین‌ها هم توی این لیست هستن تا خودِ ادمین بتونه به کاربر وصل بشه)
+export function freeUsersKeyboard(requesterId, users, adminIds = new Set()) {
   const rows = users.map((u) => [
     {
-      text: `${u.first_name || 'کاربر'}${u.username ? ' @' + u.username : ''} (${u.user_id})`,
+      text: `${adminIds.has(Number(u.user_id)) ? '👑 ' : ''}${u.first_name || 'کاربر'}${u.username ? ' @' + u.username : ''} (${u.user_id})`,
       callback_data: `random_pick_${requesterId}_${u.user_id}`,
     },
   ]);
