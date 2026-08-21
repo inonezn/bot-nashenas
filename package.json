@@ -1,0 +1,12 @@
+{
+  "name": "anonymous-chat-bot-netlify",
+  "version": "1.0.0",
+  "description": "ربات تلگرام چت ناشناس - نسخه‌ی Netlify Functions با Netlify Blobs (بدون نیاز به سرور یا دیتابیس خارجی)",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
