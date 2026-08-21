@@ -52,3 +52,26 @@ export function userDetailKeyboard(targetId, blocked) {
     inline_keyboard: [[blockBtn], [{ text: '⬅️ بازگشت به لیست', callback_data: 'stats_list' }]],
   };
 }
+
+// دکمه‌ای که زیر درخواستِ گفتگوی تصادفیِ کاربر برای ادمین فرستاده می‌شه
+export function randomRequestAdminKeyboard(requesterId) {
+  return {
+    inline_keyboard: [[{ text: '📋 لیست کاربران آزاد', callback_data: `random_list_${requesterId}` }]],
+  };
+}
+
+// لیست کاربران آزاد که ادمین می‌تونه یکیشون رو به درخواست‌کننده وصل کنه
+export function freeUsersKeyboard(requesterId, users) {
+  const rows = users.map((u) => [
+    {
+      text: `${u.first_name || 'کاربر'}${u.username ? ' @' + u.username : ''} (${u.user_id})`,
+      callback_data: `random_pick_${requesterId}_${u.user_id}`,
+    },
+  ]);
+  return { inline_keyboard: rows };
+}
+
+// دکمه‌ی لغو درخواستِ گفتگوی تصادفی برای خودِ کاربر
+export function cancelRandomRequestKeyboard() {
+  return { inline_keyboard: [[{ text: '❌ لغو درخواست', callback_data: 'cancel_random_request' }]] };
+}
