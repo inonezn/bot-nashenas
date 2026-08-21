@@ -452,7 +452,7 @@ async function requestRandomChatFromAdmins(userId) {
 
   await sendMessage(
     userId,
-    'در حال پیدا کردن فرد برای اتصال به شما. به محض پیدا شدن، کاربر را به شما متصل میکنیم✅',
+    '✅ درخواستت برای گفتگوی تصادفی برای ادمین ارسال شد. به‌محض اینکه یه نفر رو بهت وصل کنه خبرت می‌کنیم.',
     { reply_markup: cancelRandomRequestKeyboard() }
   );
 
@@ -494,14 +494,14 @@ async function adminShowFreeUsers(adminId, data) {
     await sendMessage(adminId, 'این درخواست دیگه معتبر نیست (لغو شده یا قبلاً رسیدگی شده).');
     return;
   }
-  const freeUsers = await getFreeUsers([requesterId, ...ADMIN_IDS]);
+  const freeUsers = await getFreeUsers([requesterId]);
   if (!freeUsers.length) {
     await sendMessage(adminId, 'الان هیچ کاربر آزادی برای وصل‌کردن نیست.');
     return;
   }
   await sendMessage(adminId, `👥 یکی رو انتخاب کن تا به کاربر \`${requesterId}\` وصلش کنم:`, {
     parse_mode: 'Markdown',
-    reply_markup: freeUsersKeyboard(requesterId, freeUsers),
+    reply_markup: freeUsersKeyboard(requesterId, freeUsers, ADMIN_IDS),
   });
 }
 
