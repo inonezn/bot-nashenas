@@ -7,6 +7,7 @@ const usernamesStore = () => getStore({ name: 'usernames', consistency: 'strong'
 const sessionsStore = () => getStore({ name: 'sessions', consistency: 'strong' });
 const pendingStore = () => getStore({ name: 'pending-replies', consistency: 'strong' });
 const stateStore = () => getStore({ name: 'conversation-state', consistency: 'strong' });
+const randomRequestStore = () => getStore({ name: 'random-requests', consistency: 'strong' });
 
 function normalizeUsername(username) {
   if (!username) return null;
@@ -142,6 +143,32 @@ export async function getRandomAvailableUser(excludeId) {
   if (candidates.length === 0) return null;
   const pick = candidates[Math.floor(Math.random() * candidates.length)];
   return pick.user_id;
+}
+
+// لیست همه‌ی کاربرانِ آزاد (نه بلاک، نه داخل یه گفتگوی فعال) به‌جز آیدی‌های excludeIds
+export async function getFreeUsers(excludeIds = []) {
+  const allUsers = await getAllUsers();
+  const occupied = await getOccupiedUserIds();
+  const excludeSet = new Set(excludeIds);
+  return allUsers.filter(
+    (u) => !excludeSet.has(u.user_id) && !u.blocked && !occupied.has(String(u.user_id))
+  );
+}
+
+// درخواست گفتگوی تصادفیِ یک کاربر عادی که منتظر تخصیص دستی توسط ادمینه
+export async function setRandomRequest(requesterId) {
+  await randomRequestStore().setJSON(String(requesterId), {
+    requester_id: requesterId,
+    requested_at: Math.floor(Date.now() / 1000),
+  });
+}
+
+export async function getRandomRequest(requesterId) {
+  return randomRequestStore().get(String(requesterId), { type: 'json' });
+}
+
+export async function clearRandomRequest(requesterId) {
+  await randomRequestStore().delete(String(requesterId));
 }
 
 export async function setPendingReply(userId, targetId) {
