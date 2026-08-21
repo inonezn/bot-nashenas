@@ -441,7 +441,7 @@ async function autoRandomChat(userId) {
 async function requestRandomChatFromAdmins(userId) {
   const existing = await getRandomRequest(userId);
   if (existing) {
-    await sendMessage(userId, '⏳ درخواستت قبلاً برای ادمین ارسال شده؛ منتظر بمون تا وصلت کنه.', {
+    await sendMessage(userId, '⏳ شما یک درخواست باز دارید. لطفا منتظر بمون تا وصلت کنه.', {
       reply_markup: cancelRandomRequestKeyboard(),
     });
     return;
@@ -452,7 +452,7 @@ async function requestRandomChatFromAdmins(userId) {
 
   await sendMessage(
     userId,
-    '✅ درخواستت برای گفتگوی تصادفی برای ادمین ارسال شد. به‌محض اینکه یه نفر رو بهت وصل کنه خبرت می‌کنیم.',
+    'در حال پیدا کردن فرد ازاد برای شما. به محض پیدا شدن فرد، ان را به شما متصل خواهیم کرد',
     { reply_markup: cancelRandomRequestKeyboard() }
   );
 
