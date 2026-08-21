@@ -9,6 +9,10 @@ import {
   getPartner,
   clearSession,
   getRandomAvailableUser,
+  getFreeUsers,
+  setRandomRequest,
+  getRandomRequest,
+  clearRandomRequest,
   setPendingReply,
   getPendingReply,
   clearPendingReply,
@@ -28,6 +32,9 @@ import {
   replyKeyboard,
   userDetailKeyboard,
   backKeyboard,
+  randomRequestAdminKeyboard,
+  freeUsersKeyboard,
+  cancelRandomRequestKeyboard,
 } from './keyboards.js';
 
 const ADMIN_IDS = new Set(
@@ -157,6 +164,7 @@ async function notForwardedWarning(userId, backTarget) {
 async function openSession(userId, targetId, introText, notifyText) {
   await setSession(userId, targetId);
   await setSession(targetId, userId);
+  await clearConversationState(targetId);
 
   await sendMessage(userId, introText, { reply_markup: endChatKeyboard() });
   try {
@@ -353,6 +361,9 @@ async function handleCallbackQuery(query) {
   if (data === 'back_to_chat_method') return backToChatMethod(userId);
   if (data === 'back_to_anon_method') return backToAnonMethod(userId);
   if (data === 'cancel_reply') return cancelReply(userId);
+  if (data === 'cancel_random_request') return cancelRandomRequest(userId);
+  if (data.startsWith('random_list_')) return adminShowFreeUsers(userId, data);
+  if (data.startsWith('random_pick_')) return adminAssignRandomPartner(userId, data);
 }
 
 async function startChatButton(userId) {
@@ -392,6 +403,15 @@ async function randomChatHandler(userId) {
     });
     return;
   }
+
+  // ادمین‌ها همون روش خودکار قبلی رو دارن؛ برای بقیه، درخواست می‌ره پیش ادمین‌ها
+  if (ADMIN_IDS.has(Number(userId))) {
+    return autoRandomChat(userId);
+  }
+  return requestRandomChatFromAdmins(userId);
+}
+
+async function autoRandomChat(userId) {
   const targetId = await getRandomAvailableUser(userId);
   if (!targetId) {
     await sendMessage(userId, '😕 الان کاربر آزادی برای گفتگوی تصادفی پیدا نشد. کمی بعد دوباره امتحان کن.', {
@@ -399,6 +419,7 @@ async function randomChatHandler(userId) {
     });
     return;
   }
+  await clearConversationState(userId);
   await setSession(userId, targetId);
   await setSession(targetId, userId);
   await sendMessage(
@@ -417,6 +438,124 @@ async function randomChatHandler(userId) {
   }
 }
 
+async function requestRandomChatFromAdmins(userId) {
+  const existing = await getRandomRequest(userId);
+  if (existing) {
+    await sendMessage(userId, '⏳ درخواستت قبلاً برای ادمین ارسال شده؛ منتظر بمون تا وصلت کنه.', {
+      reply_markup: cancelRandomRequestKeyboard(),
+    });
+    return;
+  }
+
+  await clearConversationState(userId);
+  await setRandomRequest(userId);
+
+  await sendMessage(
+    userId,
+    '✅ درخواستت برای گفتگوی تصادفی برای ادمین ارسال شد. به‌محض اینکه یه نفر رو بهت وصل کنه خبرت می‌کنیم.',
+    { reply_markup: cancelRandomRequestKeyboard() }
+  );
+
+  const user = await getUserStats(userId);
+  const usernameLine = user && user.username ? `@${escapeMarkdown(user.username)}` : '—';
+  const nameLine = user ? escapeMarkdown(user.first_name) || '—' : '—';
+
+  for (const adminId of ADMIN_IDS) {
+    try {
+      await sendMessage(
+        adminId,
+        `🎲 یه کاربر روی «شروع گفتگوی تصادفی» زده:\n👤 ${nameLine}\n🔗 یوزرنیم: ${usernameLine}\n🆔 آیدی: \`${userId}\`\n\nبه کی وصلش کنم؟`,
+        { parse_mode: 'Markdown', reply_markup: randomRequestAdminKeyboard(userId) }
+      );
+    } catch (err) {
+      console.warn(`اطلاع‌رسانی درخواست تصادفی به ادمین ${adminId} ناموفق بود:`, err.message);
+    }
+  }
+}
+
+async function cancelRandomRequest(userId) {
+  const existing = await getRandomRequest(userId);
+  if (!existing) {
+    await sendMessage(userId, 'درخواست فعالی نداری.', { reply_markup: mainMenuKeyboard(userId, ADMIN_IDS) });
+    return;
+  }
+  await clearRandomRequest(userId);
+  await sendMessage(userId, 'درخواستت لغو شد.', { reply_markup: mainMenuKeyboard(userId, ADMIN_IDS) });
+}
+
+async function adminShowFreeUsers(adminId, data) {
+  if (!ADMIN_IDS.has(Number(adminId))) {
+    await sendMessage(adminId, 'این بخش فقط برای ادمین در دسترسه.');
+    return;
+  }
+  const requesterId = Number(data.replace('random_list_', ''));
+  const request = await getRandomRequest(requesterId);
+  if (!request) {
+    await sendMessage(adminId, 'این درخواست دیگه معتبر نیست (لغو شده یا قبلاً رسیدگی شده).');
+    return;
+  }
+  const freeUsers = await getFreeUsers([requesterId, ...ADMIN_IDS]);
+  if (!freeUsers.length) {
+    await sendMessage(adminId, 'الان هیچ کاربر آزادی برای وصل‌کردن نیست.');
+    return;
+  }
+  await sendMessage(adminId, `👥 یکی رو انتخاب کن تا به کاربر \`${requesterId}\` وصلش کنم:`, {
+    parse_mode: 'Markdown',
+    reply_markup: freeUsersKeyboard(requesterId, freeUsers),
+  });
+}
+
+async function adminAssignRandomPartner(adminId, data) {
+  if (!ADMIN_IDS.has(Number(adminId))) {
+    await sendMessage(adminId, 'این بخش فقط برای ادمین در دسترسه.');
+    return;
+  }
+  const rest = data.replace('random_pick_', '');
+  const [requesterIdStr, candidateIdStr] = rest.split('_');
+  const requesterId = Number(requesterIdStr);
+  const candidateId = Number(candidateIdStr);
+
+  const request = await getRandomRequest(requesterId);
+  if (!request) {
+    await sendMessage(adminId, 'این درخواست دیگه معتبر نیست (لغو شده یا قبلاً رسیدگی شده).');
+    return;
+  }
+  if (await getPartner(requesterId)) {
+    await clearRandomRequest(requesterId);
+    await sendMessage(adminId, 'این کاربر همین الان توی یه گفتگوی دیگه‌ست.');
+    return;
+  }
+  if ((await isBlocked(candidateId)) || (await getPartner(candidateId))) {
+    await sendMessage(adminId, 'این کاربر دیگه آزاد نیست؛ یکی دیگه رو انتخاب کن.');
+    return;
+  }
+
+  await clearRandomRequest(requesterId);
+  await clearConversationState(requesterId);
+  await clearConversationState(candidateId);
+  await setSession(requesterId, candidateId);
+  await setSession(candidateId, requesterId);
+
+  await sendMessage(
+    requesterId,
+    '🎲 به یک کاربر وصل شدی! هر چی بفرستی بدون افشای هویتت براش می‌ره — نیازی به ریپلای‌کردن یا منتظر موندن نیست.',
+    { reply_markup: endChatKeyboard() }
+  );
+  try {
+    await sendMessage(
+      candidateId,
+      '🎲 یک نفر به گفتگوی ناشناس باهات وصل شد. هر پیامی بفرستی مستقیم براش می‌ره — نیازی به ریپلای‌کردن یا منتظر موندن نیست.',
+      { reply_markup: endChatKeyboard() }
+    );
+  } catch (err) {
+    console.warn(`ارسال پیام به ${candidateId} ناموفق بود:`, err.message);
+  }
+
+  await sendMessage(adminId, `✅ کاربر \`${requesterId}\` به کاربر \`${candidateId}\` وصل شد.`, {
+    parse_mode: 'Markdown',
+  });
+}
+
 async function endChatButton(userId) {
   const partnerId = await getPartner(userId);
   if (!partnerId) {
@@ -425,6 +564,8 @@ async function endChatButton(userId) {
   }
   await clearSession(userId);
   await clearSession(partnerId);
+  await clearConversationState(userId);
+  await clearConversationState(partnerId);
   await sendMessage(userId, 'گفتگو پایان یافت.', { reply_markup: mainMenuKeyboard(userId, ADMIN_IDS) });
   try {
     await sendMessage(partnerId, '⛔️ طرف مقابل گفتگو رو تموم کرد.', {
